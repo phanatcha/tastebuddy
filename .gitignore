@@ -137,3 +137,30 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# React / Vite
+dist/
+build/
+
+# Tailwind cache
+.cache/
+
+#  Environment files
+.env
+.env.*
+!.env.example
+
+# Supabase
+.supabase/
+
+# Vercel
+.vercel
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
