@@ -1,6 +1,9 @@
 const supabase = require('../lib/supabase')
 
-// ── helper: format recipe ─────────────────────────────────────
+// UUID validator
+const isUUID = (id) => /^[0-9a-fA-F-]{36}$/.test(id)
+
+// helper: format recipe 
 const formatRecipe = (recipe) => {
   const sortedImages = (recipe.recipe_images || [])
     .sort((a, b) => a.order_index - b.order_index)
@@ -16,7 +19,6 @@ const formatRecipe = (recipe) => {
     cooking_time: recipe.cooking_time,
     difficulty: recipe.difficulty,
     category: recipe.category,
-
     images: {
       cover: cover?.image_url || null,
       gallery: gallery.map(img => img.image_url)
@@ -24,8 +26,10 @@ const formatRecipe = (recipe) => {
   }
 }
 
-// ── helper: fetch full recipe ─────────────────────────────────
+// helper: fetch full recipe 
 const fetchRecipeDetails = async (recipeIds) => {
+  if (!Array.isArray(recipeIds) || recipeIds.length === 0) return []
+
   const { data, error } = await supabase
     .from('recipes')
     .select(`
@@ -45,7 +49,7 @@ const fetchRecipeDetails = async (recipeIds) => {
   return data
 }
 
-// ── GET /api/recipes ─────────────────────────────────────────
+// GET /api/recipes 
 const getAllRecipes = async (req, res) => {
   try {
     const { data, error } = await supabase
@@ -56,51 +60,71 @@ const getAllRecipes = async (req, res) => {
       `)
       .order('title')
 
-    if (error) return res.status(500).json({ error: error.message })
+    if (error) {
+      return res.status(500).json({ success: false, error: error.message })
+    }
 
     const formatted = data.map(formatRecipe)
 
-    return res.status(200).json({ recipes: formatted })
+    return res.status(200).json({
+      success: true,
+      data: formatted
+    })
+
   } catch (err) {
-    return res.status(500).json({ error: err.message })
+    return res.status(500).json({ success: false, error: err.message })
   }
 }
 
-// ── GET /api/recipes/:id ─────────────────────────────────────
+// GET /api/recipes/:id 
 const getRecipeById = async (req, res) => {
-  const { id } = req.params
-
   try {
+    const { id } = req.params
+
+    //  UUID validation
+    if (!isUUID(id)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid recipe ID'
+      })
+    }
+
     const [recipe] = await fetchRecipeDetails([id])
 
     if (!recipe) {
-      return res.status(404).json({ error: 'Recipe not found' })
+      return res.status(404).json({
+        success: false,
+        error: 'Recipe not found'
+      })
     }
 
     return res.status(200).json({
-      recipe: {
+      success: true,
+      data: {
         ...formatRecipe(recipe),
         ingredients: recipe.recipe_ingredients,
         tags: recipe.recipe_tags
       }
     })
+
   } catch (err) {
-    return res.status(500).json({ error: err.message })
+    return res.status(500).json({ success: false, error: err.message })
   }
 }
 
-// ── POST /api/recipes/search ─────────────────────────────────
+//  POST /api/recipes/search 
 const searchRecipes = async (req, res) => {
-  const { cuisine_type, category, ingredients = [] } = req.body
-  const userId = req.user?.id || null
-
-  if (!cuisine_type && !category && ingredients.length === 0) {
-    return res.status(400).json({
-      error: 'Provide at least cuisine_type, category, or ingredients'
-    })
-  }
-
   try {
+    const { cuisine_type, category, ingredients = [] } = req.body
+    const userId = req.user?.id || null
+
+    if (!cuisine_type && !category && ingredients.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Provide at least cuisine_type, category, or ingredients'
+      })
+    }
+
     let query = supabase
       .from('recipes')
       .select(`
@@ -115,39 +139,35 @@ const searchRecipes = async (req, res) => {
     if (category)     query = query.ilike('category', `%${category}%`)
 
     const { data: recipes, error } = await query
-    if (error) return res.status(500).json({ error: error.message })
 
-    //  scoring system
+    if (error) {
+      return res.status(500).json({ success: false, error: error.message })
+    }
+
+    // scoring system
     const scored = recipes.map(recipe => {
       let score = 0
 
-      // Ingredient match 
       const recipeIngNames = (recipe.recipe_ingredients || [])
         .map(ri => ri.ingredients?.name?.toLowerCase() || '')
 
       ingredients.forEach(ing => {
         if (recipeIngNames.some(n => n.includes(ing.toLowerCase()))) {
-          score += 2 // weight ingredient higher
+          score += 2
         }
       })
 
-      // Cuisine match bonus
       if (cuisine_type && recipe.cuisine_type?.toLowerCase().includes(cuisine_type.toLowerCase())) {
         score += 1
       }
 
-      // Category match bonus
       if (category && recipe.category?.toLowerCase().includes(category.toLowerCase())) {
         score += 1
       }
 
-      return {
-        ...recipe,
-        matchScore: score
-      }
+      return { ...recipe, matchScore: score }
     })
 
-    // sort + top 3
     scored.sort((a, b) => b.matchScore - a.matchScore)
     const top3 = scored.slice(0, 3)
 
@@ -163,10 +183,13 @@ const searchRecipes = async (req, res) => {
 
     const formatted = top3.map(formatRecipe)
 
-    return res.status(200).json({ results: formatted })
+    return res.status(200).json({
+      success: true,
+      data: formatted
+    })
 
   } catch (err) {
-    return res.status(500).json({ error: err.message })
+    return res.status(500).json({ success: false, error: err.message })
   }
 }
 

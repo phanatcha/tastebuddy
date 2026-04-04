@@ -1,21 +1,33 @@
 const supabase = require('../lib/supabase')
 
+// UUID validator
+const isUUID = (id) => /^[0-9a-fA-F-]{36}$/.test(id)
+
 /**
  * POST /api/likes
  * Body: { recipe_id, is_liked: true | false | null }
  */
 const toggleLike = async (req, res) => {
-  const { recipe_id, is_liked } = req.body
-  const user_id = req.user.id
-
-  if (!recipe_id || is_liked === undefined) {
-    return res.status(400).json({
-      error: 'recipe_id and is_liked (true/false/null) are required'
-    })
-  }
-
   try {
-    // Check existing interaction
+    const { recipe_id, is_liked } = req.body
+    const user_id = req.user.id
+
+    // validation
+    if (!recipe_id || is_liked === undefined) {
+      return res.status(400).json({
+        success: false,
+        error: 'recipe_id and is_liked (true/false/null) are required'
+      })
+    }
+
+    if (!isUUID(recipe_id)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid recipe_id format'
+      })
+    }
+
+    // check existing
     const { data: existing, error: fetchError } = await supabase
       .from('interactions')
       .select('id')
@@ -24,13 +36,17 @@ const toggleLike = async (req, res) => {
       .maybeSingle()
 
     if (fetchError) {
-      return res.status(500).json({ error: fetchError.message })
+      return res.status(500).json({
+        success: false,
+        error: fetchError.message
+      })
     }
 
-    //  REMOVE interaction
+    // REMOVE
     if (is_liked === null) {
       if (!existing) {
         return res.status(200).json({
+          success: true,
           message: 'Nothing to remove',
           is_liked: null
         })
@@ -42,12 +58,13 @@ const toggleLike = async (req, res) => {
         .eq('id', existing.id)
 
       return res.status(200).json({
+        success: true,
         message: 'Interaction removed',
         is_liked: null
       })
     }
 
-    //  UPDATE existing
+    // UPDATE
     if (existing) {
       await supabase
         .from('interactions')
@@ -55,12 +72,13 @@ const toggleLike = async (req, res) => {
         .eq('id', existing.id)
 
       return res.status(200).json({
+        success: true,
         message: 'Interaction updated',
         is_liked
       })
     }
 
-    //  INSERT new
+    // INSERT
     await supabase
       .from('interactions')
       .insert({
@@ -70,32 +88,48 @@ const toggleLike = async (req, res) => {
       })
 
     return res.status(201).json({
+      success: true,
       message: 'Interaction created',
       is_liked
     })
 
   } catch (err) {
-    return res.status(500).json({ error: err.message })
+    return res.status(500).json({
+      success: false,
+      error: err.message
+    })
   }
 }
 
 
 /**
  * GET /api/likes/:recipe_id
- * Get like/dislike count + current user's choice
  */
 const getLikeCount = async (req, res) => {
-  const { recipe_id } = req.params
-  const user_id = req.user?.id // optional (public route)
-
   try {
+    const { recipe_id } = req.params
+    const user_id = req.user?.id
+
+    // UUID validation
+    if (!isUUID(recipe_id)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid recipe_id format'
+      })
+    }
+
     const { data, error } = await supabase
       .from('interactions')
       .select('user_id, is_liked')
       .eq('recipe_id', recipe_id)
       .not('is_liked', 'is', null)
 
-    if (error) return res.status(500).json({ error: error.message })
+    if (error) {
+      return res.status(500).json({
+        success: false,
+        error: error.message
+      })
+    }
 
     let thumbsUp = 0
     let thumbsDown = 0
@@ -111,40 +145,52 @@ const getLikeCount = async (req, res) => {
     })
 
     return res.status(200).json({
-      recipe_id: Number(recipe_id),
+      success: true,
+      recipe_id: recipe_id, 
       thumbsUp,
       thumbsDown,
-      userChoice // true | false | null
+      userChoice
     })
 
   } catch (err) {
-    return res.status(500).json({ error: err.message })
+    return res.status(500).json({
+      success: false,
+      error: err.message
+    })
   }
 }
 
 
 /**
  * GET /api/likes/user/me
- * Get all current user's interactions
  */
 const getUserLikes = async (req, res) => {
-  const user_id = req.user.id
-
   try {
+    const user_id = req.user.id
+
     const { data, error } = await supabase
       .from('interactions')
       .select('recipe_id, is_liked, created_at')
       .eq('user_id', user_id)
       .not('is_liked', 'is', null)
 
-    if (error) return res.status(500).json({ error: error.message })
+    if (error) {
+      return res.status(500).json({
+        success: false,
+        error: error.message
+      })
+    }
 
     return res.status(200).json({
-      likes: data
+      success: true,
+      data: data
     })
 
   } catch (err) {
-    return res.status(500).json({ error: err.message })
+    return res.status(500).json({
+      success: false,
+      error: err.message
+    })
   }
 }
 
