@@ -1,5 +1,7 @@
 const supabase = require('../lib/supabase')
 
+const isUUID = (id) => /^[0-9a-fA-F-]{36}$/.test(id)
+
 // GET /api/history — get current user's search history
 const getHistory = async (req, res) => {
   const user_id = req.user.id
@@ -12,10 +14,22 @@ const getHistory = async (req, res) => {
       .order('created_at', { ascending: false })
       .limit(50)
 
-    if (error) return res.status(500).json({ error: error.message })
-    return res.status(200).json({ history: data })
+    if (error) {
+      return res.status(500).json({
+        success: false,
+        error: error.message,
+      })
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: data,
+    })
   } catch (err) {
-    return res.status(500).json({ error: err.message })
+    return res.status(500).json({
+      success: false,
+      error: err.message,
+    })
   }
 }
 
@@ -24,17 +38,46 @@ const deleteHistoryEntry = async (req, res) => {
   const { id } = req.params
   const user_id = req.user.id
 
+  // validate UUID
+  if (!isUUID(id)) {
+    return res.status(400).json({
+      success: false,
+      error: 'Invalid UUID format',
+    })
+  }
+
   try {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('search_history')
       .delete()
       .eq('id', id)
-      .eq('user_id', user_id) // users can only delete their own entries
+      .eq('user_id', user_id)
+      .select()
 
-    if (error) return res.status(500).json({ error: error.message })
-    return res.status(200).json({ message: 'History entry deleted' })
+    if (error) {
+      return res.status(500).json({
+        success: false,
+        error: error.message,
+      })
+    }
+
+    // handle not found
+    if (!data || data.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: 'History entry not found',
+      })
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'History entry deleted',
+    })
   } catch (err) {
-    return res.status(500).json({ error: err.message })
+    return res.status(500).json({
+      success: false,
+      error: err.message,
+    })
   }
 }
 
