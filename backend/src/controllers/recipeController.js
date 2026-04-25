@@ -118,8 +118,6 @@ const searchRecipes = async (req, res) => {
   try {
     const { cuisine_type, category, ingredients = [] } = req.body
     const userId = req.user?.id || null
-    
-    console.log(`[DEBUG] searchRecipes - Auth userId resolved as: ${userId}, Query ingredients:`, ingredients)
 
     if (!cuisine_type && !category && ingredients.length === 0) {
       return res.status(400).json({
@@ -176,16 +174,12 @@ const searchRecipes = async (req, res) => {
 
     // save history (regardless of match outcomes to record user intent)
     if (userId && (cuisine_type || category || ingredients.length > 0)) {
-      console.log(`[DEBUG] Inserting history for ${userId}...`)
-      const insertRes = await supabase.from('search_history').insert({
+      await supabase.from('search_history').insert({
         user_id: userId,
         cuisine_type: cuisine_type || null,
         category: category || null,
         ingredients
       })
-      console.log(`[DEBUG] Insert history result:`, insertRes)
-    } else {
-      console.log(`[DEBUG] Skipping history save - Missing Auth or Empty Filters. userId: ${userId}`)
     }
 
     const formatted = top3.map(formatRecipe)

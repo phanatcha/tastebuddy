@@ -5,7 +5,6 @@ const isUUID = (id) => /^[0-9a-fA-F-]{36}$/.test(id)
 // GET /api/history — get current user's search history
 const getHistory = async (req, res) => {
   const user_id = req.user.id
-  console.log('[DEBUG] getHistory called for user:', user_id)
 
   try {
     const { data, error } = await supabase
@@ -14,8 +13,6 @@ const getHistory = async (req, res) => {
       .eq('user_id', user_id)
       .order('created_at', { ascending: false })
       .limit(50)
-
-    console.log('[DEBUG] fetched search_history:', data?.length, 'records. Error:', error)
 
     if (error) {
       return res.status(500).json({
