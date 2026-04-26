@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { api } from '../services/api';
 import { ThumbsUp, ThumbsDown, Clock, ChevronLeft, ChevronRight, X, Check } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import DifficultyBars from './DifficultyBars';
 
 const FALLBACK_STEPS = [
   `Cook the rice in water according to the package instructions. Then set aside to cool for 15 minutes.`,
@@ -47,6 +48,9 @@ const RecipeModal = ({ recipeId, onClose }) => {
   const [cookingMode, setCookingMode] = useState(false);
   const [checkedSteps, setCheckedSteps] = useState(() => new Set());
   const [showCongrats, setShowCongrats] = useState(false);
+
+  // Image lightbox state — null = closed, otherwise the index in displayedImages
+  const [lightboxIndex, setLightboxIndex] = useState(null);
 
   const startCooking = () => {
     setCheckedSteps(new Set());
@@ -117,9 +121,25 @@ const RecipeModal = ({ recipeId, onClose }) => {
     return () => clearTimeout(t);
   }, [cookingMode, checkedSteps, recipe]);
 
+  // Keyboard nav for the lightbox: ESC closes, ←/→ navigates.
+  useEffect(() => {
+    if (lightboxIndex === null || !recipe) return;
+    const total = Math.max(4, 1 + (recipe.images?.gallery?.length || 0));
+    const handler = (e) => {
+      if (e.key === 'Escape') setLightboxIndex(null);
+      else if (e.key === 'ArrowRight') setLightboxIndex(i => (i + 1) % total);
+      else if (e.key === 'ArrowLeft') setLightboxIndex(i => (i - 1 + total) % total);
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [lightboxIndex, recipe]);
+
   // choice: true = like, false = dislike. Clicking the same choice again clears it.
   const handleVote = async (choice) => {
-    if (!isAuthenticated) return navigate('/login');
+    if (!isAuthenticated) {
+      onClose?.();
+      return navigate('/login');
+    }
 
     const previous = likeData.userChoice;
     const newChoice = previous === choice ? null : choice;
@@ -173,6 +193,28 @@ const RecipeModal = ({ recipeId, onClose }) => {
   const totalVotes = likeData.thumbsUp + likeData.thumbsDown;
   const lovedPct = totalVotes > 0 ? Math.round((likeData.thumbsUp / totalVotes) * 100) : null;
   const thirdCount = Math.ceil(ingredients.length / 3) || 1;
+
+  // Build the full image list shown in the lightbox. Mirrors the four masonry slots
+  // (cover + first 3 gallery items) and appends any extras beyond that.
+  const FALLBACK_IMAGES = [
+    'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=1200&q=85',
+    'https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=1200&q=85',
+    'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=1200&q=85',
+    'https://images.unsplash.com/photo-1554508493-9c869ea979fa?w=1200&q=85',
+  ];
+  const gal = recipe.images?.gallery || [];
+  const displayedImages = [
+    recipe.images?.cover || FALLBACK_IMAGES[0],
+    gal[0] || FALLBACK_IMAGES[1],
+    gal[1] || FALLBACK_IMAGES[2],
+    gal[2] || FALLBACK_IMAGES[3],
+    ...gal.slice(3),
+  ];
+
+  const openLightbox = (i) => setLightboxIndex(i);
+  const closeLightbox = () => setLightboxIndex(null);
+  const nextImage = () => setLightboxIndex(i => (i + 1) % displayedImages.length);
+  const prevImage = () => setLightboxIndex(i => (i - 1 + displayedImages.length) % displayedImages.length);
   const mainBase = ingredients.slice(0, thirdCount);
   const toppings = ingredients.slice(thirdCount, thirdCount * 2);
   const sauce = ingredients.slice(thirdCount * 2);
@@ -186,7 +228,7 @@ const RecipeModal = ({ recipeId, onClose }) => {
         {items.map((ing, i) => (
           <li key={i} className="flex justify-between items-center py-2 border-b border-gray-300 last:border-b-0">
             <div className="flex gap-2 items-center">
-              <div className="w-3.5 h-3.5 border border-gray-400 rounded-sm bg-transparent"></div>
+              <div className="w-1.5 h-1.5 rounded-full bg-[#1A2639] shrink-0"></div>
               <span className="text-[12px] font-bold text-[#1A1A1A] ml-1">{Number(ing.quantity_value || 1) * portion}</span>
               <span className="text-[12px] text-gray-600">{ing.quantity_unit}</span>
             </div>
@@ -284,7 +326,7 @@ const RecipeModal = ({ recipeId, onClose }) => {
                         </div>
                       )}
                       <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-500">
-                        <span className="w-2.5 h-2.5 rounded-sm border border-gray-300 inline-block bg-[#E8F5E9]"></span> {recipe.difficulty || 'Simple'}
+                        <DifficultyBars level={recipe.difficulty} /> {recipe.difficulty || 'Easy'}
                       </div>
                       <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-500">
                         <Clock size={12} /> {recipe.cooking_time || 15} Min.
@@ -293,24 +335,41 @@ const RecipeModal = ({ recipeId, onClose }) => {
                   </div>
                 </div>
 
-                {/* Bottom Masonry Row */}
+                {/* Bottom Masonry Row — every tile opens the lightbox at its own index */}
                 <div className="flex gap-4 flex-1 min-h-0 w-full mt-2">
-                  <div className="w-[30%] h-full rounded-[16px] overflow-hidden shadow-sm">
-                    <img src={recipe.images?.cover || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600&q=80'} className="w-full h-full object-cover" alt="Main" />
-                  </div>
-                  <div className="w-[36%] h-full rounded-[16px] overflow-hidden shadow-sm">
-                    <img src={recipe.images?.gallery?.[0] || 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=400&q=80'} className="w-full h-full object-cover" alt="Gallery 1" />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openLightbox(0)}
+                    className="w-[30%] h-full rounded-[16px] overflow-hidden shadow-sm cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#F05A4A]"
+                    aria-label="Open photo 1"
+                  >
+                    <img src={displayedImages[0]} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" alt="Main" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openLightbox(1)}
+                    className="w-[36%] h-full rounded-[16px] overflow-hidden shadow-sm cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#F05A4A]"
+                    aria-label="Open photo 2"
+                  >
+                    <img src={displayedImages[1]} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" alt="Gallery 1" />
+                  </button>
                   <div className="w-[34%] h-full flex flex-col gap-4">
-                    <div className="flex-1 rounded-[16px] overflow-hidden shadow-sm">
-                      <img src={recipe.images?.gallery?.[1] || 'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=400&q=80'} className="w-full h-full object-cover" alt="Gallery 2" />
-                    </div>
-                    <div className="flex-1 rounded-[16px] overflow-hidden relative shadow-sm cursor-pointer group">
-                      <img src={recipe.images?.gallery?.[2] || 'https://images.unsplash.com/photo-1554508493-9c869ea979fa?w=400&q=80'} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" alt="Gallery 3" />
-                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center pointer-events-none">
-                         <span className="text-white font-bold text-sm tracking-wider">more...</span>
-                      </div>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openLightbox(2)}
+                      className="flex-1 rounded-[16px] overflow-hidden shadow-sm cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#F05A4A]"
+                      aria-label="Open photo 3"
+                    >
+                      <img src={displayedImages[2]} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" alt="Gallery 2" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openLightbox(3)}
+                      className="flex-1 rounded-[16px] overflow-hidden shadow-sm cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#F05A4A]"
+                      aria-label={`Open photo gallery (${displayedImages.length} photos)`}
+                    >
+                      <img src={displayedImages[3]} className="w-full h-full object-cover group-hover:scale-105 transition duration-500" alt="Gallery 3" />
+                    </button>
                   </div>
                 </div>
               </div>
@@ -422,6 +481,50 @@ const RecipeModal = ({ recipeId, onClose }) => {
           </div>
         </div>
     </div>
+
+    {/* Image lightbox — opens when any photo tile (or "more...") is clicked */}
+    {lightboxIndex !== null && (
+      <div
+        className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 px-4"
+        onClick={closeLightbox}
+      >
+        <button
+          onClick={(e) => { e.stopPropagation(); closeLightbox(); }}
+          className="absolute top-6 right-6 text-white/80 hover:text-white transition flex items-center gap-1 font-bold tracking-widest text-xs uppercase"
+          aria-label="Close gallery"
+        >
+          <X size={22} strokeWidth={3} /> CLOSE
+        </button>
+
+        <button
+          onClick={(e) => { e.stopPropagation(); prevImage(); }}
+          className="absolute left-4 md:left-8 top-1/2 -translate-y-1/2 w-12 h-12 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white transition backdrop-blur-sm"
+          aria-label="Previous photo"
+        >
+          <ChevronLeft size={26} strokeWidth={3} />
+        </button>
+
+        <button
+          onClick={(e) => { e.stopPropagation(); nextImage(); }}
+          className="absolute right-4 md:right-8 top-1/2 -translate-y-1/2 w-12 h-12 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white transition backdrop-blur-sm"
+          aria-label="Next photo"
+        >
+          <ChevronRight size={26} strokeWidth={3} />
+        </button>
+
+        <img
+          key={lightboxIndex}
+          src={displayedImages[lightboxIndex]}
+          alt={`${recipe.title} photo ${lightboxIndex + 1}`}
+          className="max-w-[90vw] max-h-[85vh] object-contain rounded-lg shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        />
+
+        <div className="absolute bottom-6 left-0 right-0 text-center text-white/70 text-xs font-bold tracking-widest">
+          {lightboxIndex + 1} / {displayedImages.length}
+        </div>
+      </div>
+    )}
 
     {/* Congrats popup — shown after the user checks every step */}
     {showCongrats && (

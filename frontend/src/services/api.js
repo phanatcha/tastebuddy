@@ -1,4 +1,6 @@
-const BASE_URL = `http://${window.location.hostname}:5001/api`;
+// In production, set VITE_API_URL to the deployed backend (e.g. https://backend.vercel.app/api).
+// In dev, falls back to the local backend on port 5001.
+const BASE_URL = import.meta.env.VITE_API_URL || `http://${window.location.hostname}:5001/api`;
 
 const fetchWithAuth = async (endpoint, options = {}) => {
   const token = localStorage.getItem('token');

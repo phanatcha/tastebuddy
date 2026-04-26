@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import RecipeCard from '../components/RecipeCard';
 import { api } from '../services/api';
+import backgroundImg from '../assets/Background.png';
+import frontpageDec from '../assets/FrontpageDec.png';
 
 const CATEGORIES = [
   { name: 'All', img: 'https://images.unsplash.com/photo-1490645935967-10de6ba17061?w=100&h=100&fit=crop' },
@@ -50,8 +52,8 @@ const Home = () => {
     const timer = setTimeout(async () => {
       setSearchLoading(true);
       try {
-        // Mocking search by ingredient for the search demo logic
-        const res = await api.recipes.search({ ingredients: [query] });
+        // Free-text search across title, ingredients, description, cuisine, and category.
+        const res = await api.recipes.search({ q: query });
         if (res.success) {
           setSearchResults(res.data);
         }
@@ -81,7 +83,7 @@ const Home = () => {
           
           {/* Background Graphic Asset */}
           <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
-             <img src="/src/assets/Background.png" alt="" className="w-full h-full object-cover object-bottom" />
+             <img src={backgroundImg} alt="" className="w-full h-full object-cover object-bottom" />
           </div>
 
           <div className="max-w-[1239px] w-full mx-auto px-6 h-full relative z-10 flex flex-col lg:flex-row pb-12 pt-16">
@@ -118,7 +120,7 @@ const Home = () => {
                {/* Decorative Hero Asset */}
                <div className="relative z-20 w-[450px] lg:w-[700px] xl:w-[850px] lg:-ml-24 drop-shadow-2xl">
                   <img 
-                    src="/src/assets/FrontpageDec.png"
+                    src={frontpageDec}
                     alt="TasteBuddy Decorative Plate" 
                     className="w-full h-auto object-cover object-center transform hover:scale-105 transition-transform duration-700 pointer-events-none" 
                   />

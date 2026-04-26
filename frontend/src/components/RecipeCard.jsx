@@ -1,5 +1,6 @@
 import { ThumbsUp, Clock } from 'lucide-react';
 import { useRecipeModal } from '../contexts/RecipeModalContext';
+import DifficultyBars from './DifficultyBars';
 
 const RecipeCard = ({ recipe, rank, thumbupCount, hideMore }) => {
   const coverImage = recipe.images?.cover || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500&q=80';
@@ -42,8 +43,8 @@ const RecipeCard = ({ recipe, rank, thumbupCount, hideMore }) => {
         {/* Badges */}
         <div className="flex items-center gap-4 mb-4 text-[13px] font-semibold text-gray-500">
           <span className="flex items-center gap-1.5">
-            <span className="w-3.5 h-3.5 rounded-sm border border-gray-300 inline-block bg-[#E8F5E9]"></span> 
-            {recipe.difficulty || 'Simple'}
+            <DifficultyBars level={recipe.difficulty} size="lg" />
+            {recipe.difficulty || 'Easy'}
           </span>
           <span className="flex items-center gap-1.5">
             <Clock size={14} className="text-gray-400" />

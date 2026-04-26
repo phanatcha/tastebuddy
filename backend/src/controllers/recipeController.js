@@ -113,18 +113,55 @@ const getRecipeById = async (req, res) => {
   }
 }
 
-//  POST /api/recipes/search 
+// --- search helpers ---
+
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// Tokens shorter than 2 chars are ignored (too noisy); also dedupe.
+const tokenize = (str) => {
+  if (!str) return []
+  const seen = new Set()
+  return String(str)
+    .toLowerCase()
+    .split(/\s+/)
+    .map(t => t.trim())
+    .filter(t => t.length >= 2 && !seen.has(t) && seen.add(t))
+}
+
+// Score how well `text` matches `tokens`.
+// Whole-word hit = 1.0, substring fallback = 0.4 (so "egg" still partially matches "egg yolk"
+// without giving "eggplant" the same boost).
+const scoreText = (text, tokens) => {
+  if (!text) return 0
+  const lower = String(text).toLowerCase()
+  let score = 0
+  for (const token of tokens) {
+    const wb = new RegExp(`\\b${escapeRegex(token)}\\b`, 'i')
+    if (wb.test(lower)) score += 1
+    else if (lower.includes(token)) score += 0.4
+  }
+  return score
+}
+
+//  POST /api/recipes/search
 const searchRecipes = async (req, res) => {
   try {
-    const { cuisine_type, category, ingredients = [] } = req.body
+    const { q = '', cuisine_type, category, ingredients = [] } = req.body
     const userId = req.user?.id || null
 
-    if (!cuisine_type && !category && ingredients.length === 0) {
+    if (!q && !cuisine_type && !category && (!Array.isArray(ingredients) || ingredients.length === 0)) {
       return res.status(400).json({
         success: false,
-        error: 'Provide at least cuisine_type, category, or ingredients'
+        error: 'Provide at least q, cuisine_type, category, or ingredients'
       })
     }
+
+    // Combine the free-text query with any structured ingredient terms into a single token set.
+    const tokens = [
+      ...tokenize(q),
+      ...ingredients.flatMap(ing => tokenize(ing)),
+    ]
+    const phrase = String(q || '').trim().toLowerCase()
 
     let query = supabase
       .from('recipes')
@@ -136,6 +173,7 @@ const searchRecipes = async (req, res) => {
         )
       `)
 
+    // Structured filters narrow the candidate set in SQL (cheap).
     if (cuisine_type) query = query.ilike('cuisine_type', `%${cuisine_type}%`)
     if (category)     query = query.ilike('category', `%${category}%`)
 
@@ -145,44 +183,52 @@ const searchRecipes = async (req, res) => {
       return res.status(500).json({ success: false, error: error.message })
     }
 
-    // scoring system
+    // Field weights — tuned so a title hit dominates an incidental description mention.
+    const W_TITLE = 5
+    const W_INGREDIENTS = 3
+    const W_DESCRIPTION = 1
+    const W_CUISINE = 2
+    const W_CATEGORY = 2
+    const PHRASE_BONUS = 4   // whole-phrase appears in title
+
     const scored = recipes.map(recipe => {
+      const ingNames = (recipe.recipe_ingredients || [])
+        .map(ri => ri.ingredients?.name || '')
+        .filter(Boolean)
+
       let score = 0
+      score += scoreText(recipe.title, tokens) * W_TITLE
+      score += ingNames.reduce((acc, n) => acc + scoreText(n, tokens), 0) * W_INGREDIENTS
+      score += scoreText(recipe.description, tokens) * W_DESCRIPTION
+      score += scoreText(recipe.cuisine_type, tokens) * W_CUISINE
+      score += scoreText(recipe.category, tokens) * W_CATEGORY
 
-      const recipeIngNames = (recipe.recipe_ingredients || [])
-        .map(ri => ri.ingredients?.name?.toLowerCase() || '')
-
-      ingredients.forEach(ing => {
-        if (recipeIngNames.some(n => n.includes(ing.toLowerCase()))) {
-          score += 2
-        }
-      })
-
-      if (cuisine_type && recipe.cuisine_type?.toLowerCase().includes(cuisine_type.toLowerCase())) {
-        score += 1
+      // Bonus for the entire phrase landing in the title (e.g. "fried rice" → "Egg Fried Rice")
+      if (phrase.length >= 3 && (recipe.title || '').toLowerCase().includes(phrase)) {
+        score += PHRASE_BONUS
       }
 
-      if (category && recipe.category?.toLowerCase().includes(category.toLowerCase())) {
-        score += 1
-      }
-
-      return { ...recipe, matchScore: score }
+      return { recipe, score }
     })
 
-    scored.sort((a, b) => b.matchScore - a.matchScore)
-    const top3 = scored.slice(0, 3)
+    // Drop zero-score recipes — no more "top 3 regardless of relevance".
+    const matches = scored
+      .filter(s => s.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map(s => s.recipe)
 
     // save history (regardless of match outcomes to record user intent)
-    if (userId && (cuisine_type || category || ingredients.length > 0)) {
+    if (userId && (q || cuisine_type || category || ingredients.length > 0)) {
       await supabase.from('search_history').insert({
         user_id: userId,
         cuisine_type: cuisine_type || null,
         category: category || null,
-        ingredients
+        ingredients: q ? [q, ...ingredients] : ingredients
       })
     }
 
-    const formatted = top3.map(formatRecipe)
+    const formatted = matches.map(formatRecipe)
 
     return res.status(200).json({
       success: true,

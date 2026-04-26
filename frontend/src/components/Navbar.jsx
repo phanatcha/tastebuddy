@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, User, LogOut } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import logoGreen from '../assets/TasteBuddyLogoGreen.png';
 
 const Navbar = () => {
   const { isAuthenticated, logout, user } = useAuth();
@@ -26,7 +27,7 @@ const Navbar = () => {
         
         {/* Logo */}
         <Link to="/" className="flex items-center">
-          <img src="/src/assets/TasteBuddyLogoGreen.png" alt="TasteBuddy Logo" className="h-7 w-auto" />
+          <img src={logoGreen} alt="TasteBuddy Logo" className="h-7 w-auto" />
         </Link>
 
         {/* Search Bar - Center */}

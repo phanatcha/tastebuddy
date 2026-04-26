@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { CheckCircle2 } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+import signupBg from '../assets/SignupSigninBackground.png';
+import blueBlob from '../assets/BlueBlob.png';
+import logoWhite from '../assets/TasteBuddyLogoWhite.png';
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -25,14 +29,14 @@ const Login = () => {
       
       {/* BACKGROUND IMAGE - Full screen layer */}
       <img 
-        src="/src/assets/SignupSigninBackground.png" 
+        src={signupBg}
         alt="Dinner Table Background" 
         className="absolute inset-0 w-full h-full object-cover z-0"
       />
 
       {/* OVERLAY - Official Blue Blob Overlay covering the left */}
       <img 
-        src="/src/assets/BlueBlob.png" 
+        src={blueBlob}
         alt="Overlay" 
         className="absolute top-0 left-0 h-full w-[150%] md:w-[85%] lg:w-[65%] object-cover object-[center_right] mix-blend-multiply opacity-95 z-10"
       />
@@ -40,7 +44,7 @@ const Login = () => {
       {/* Top Left Window Logo */}
       <div className="absolute top-8 left-8 md:top-12 md:left-12 z-30">
         <Link to="/">
-          <img src="/src/assets/TasteBuddyLogoWhite.png" alt="TasteBuddy" className="h-[28px] w-auto drop-shadow-md hover:scale-105 transition" />
+          <img src={logoWhite} alt="TasteBuddy" className="h-[28px] w-auto drop-shadow-md hover:scale-105 transition" />
         </Link>
       </div>
 
@@ -86,18 +90,21 @@ const Login = () => {
               <label className="block text-[11px] text-[#1B212D] mb-1 font-bold">Password</label>
               <div className="relative">
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
+                  placeholder="Password"
                   required
-                  className="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-lg text-sm focus:border-[#F05A4A] outline-none shadow-sm transition placeholder-gray-800/40 tracking-widest font-black pr-10"
+                  className="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-lg text-sm focus:border-[#F05A4A] outline-none shadow-sm transition placeholder-gray-400 font-medium pr-10"
                 />
-                {password.length > 5 && (
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[#3498DB]">
-                    <CheckCircle2 size={16} fill="currentColor" className="text-white bg-[#3498DB] rounded-full border-0 outline-none" />
-                  </div>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(s => !s)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
               </div>
             </div>
 

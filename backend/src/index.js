@@ -33,6 +33,12 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec))
 // 404 handler
 app.use((req, res) => res.status(404).json({ error: 'Route not found' }))
 
-app.listen(PORT, () => {
-  console.log(`TasteBuddy backend running on port ${PORT}`)
-})
+// Only start a listener when run directly (local dev / nodemon).
+// On Vercel, @vercel/node requires the module and routes requests via module.exports.
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`TasteBuddy backend running on port ${PORT}`)
+  })
+}
+
+module.exports = app
