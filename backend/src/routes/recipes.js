@@ -61,6 +61,13 @@ const optionalAuth = require('../middleware/optionalAuth')
  *       500:
  *         description: Server error
  */
+router.get('/debug', async (req, res) => {
+  const { data, error } = await supabase.rpc('get_search_history_schema', {})
+  // Fallback if rpc fails
+  const { data: qData, error: qError } = await supabase.from('search_history').select('*').limit(1)
+  res.json({ rpc: { data, error }, direct: { data: qData, error: qError } })
+})
+
 router.get('/', getAllRecipes)
 
 /**

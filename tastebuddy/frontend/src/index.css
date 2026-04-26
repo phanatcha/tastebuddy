@@ -1,0 +1,36 @@
+@import url('https://api.fontshare.com/v2/css?f[]=satoshi@900,700,500,300,400&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Satoshi', system-ui, sans-serif;
+
+  --color-brand-green: #4CAF50;
+  --color-brand-green-light: #E8F5E9;
+  --color-brand-coral: #E53935;
+  --color-brand-dark: #656565;
+  --color-text-primary: #1A1A1A;
+  --color-text-secondary: #666666;
+  --color-bg-white: #FFFFFF;
+  --color-bg-cream: #F5F5F0;
+  --color-border: #E0E0E0;
+  --color-gold: #FFD700;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-bg-white);
+  color: var(--color-text-primary);
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Hide scrollbars for aesthetic carousels */
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.hide-scrollbar {
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;  /* Firefox */
+}
